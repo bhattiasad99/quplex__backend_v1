@@ -2,10 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { registerAppGlobals } from './../src/app-bootstrap';
 import { AppController } from './../src/app.controller';
 import { AppService } from './../src/app.service';
-import { GlobalExceptionFilter } from './../src/global-exception.filter';
-import { ResponseInterceptor } from './../src/response.interceptor';
+import { CommonModule } from './../src/common/common.module';
 import { V1Module } from './../src/v1/v1.module';
 
 describe('AppController (e2e)', () => {
@@ -13,14 +13,13 @@ describe('AppController (e2e)', () => {
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [V1Module],
+      imports: [CommonModule, V1Module],
       controllers: [AppController],
       providers: [AppService],
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalFilters(new GlobalExceptionFilter());
-    app.useGlobalInterceptors(new ResponseInterceptor());
+    registerAppGlobals(app);
     await app.init();
   });
 
@@ -60,6 +59,28 @@ describe('AppController (e2e)', () => {
           },
           message: 'Quplex API v1',
         });
+      });
+  });
+
+  it('/api/v1/health (GET)', () => {
+    return request(app.getHttpServer())
+      .get('/api/v1/health')
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          AppName: 'Quplex by Hilbert Labs',
+          Version: '1.0.0',
+          status: 200,
+          error: false,
+          body: {
+            status: 'ok',
+            service: 'quplex-backend',
+            version: '1.0.0',
+          },
+          message: 'Quplex API health check',
+        });
+        expect(Date.parse(body.body.timestamp)).not.toBeNaN();
+        expect(JSON.stringify(body)).not.toContain('postgresql://');
       });
   });
 
